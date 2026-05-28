@@ -1,0 +1,69 @@
+
+spring:
+  datasource:
+    url: jdbc:mariadb://localhost:3306/vms_pro?useUnicode=true&characterEncoding=utf8mb4
+    username: root
+    password: 123456
+    driver-class-name: org.mariadb.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MariaDBDialect
+        format_sql: true
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=60s
+    cache-names:
+      - cameras
+      - camera-detail
+      - warnings
+      - warning-detail
+
+  kafka:
+    bootstrap-servers: 192.168.89.130:9093
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: 1
+      retries: 3
+      properties:
+        enable.idempotence: false
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: vms-backend
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.orbro.vms.dto
+
+vms:
+  stream:
+    gateway-url: rtsp://192.168.89.130:8554        # MediaMTX API base URL
+    gateway-api: http://192.168.89.130:9997        # MediaMTX REST API (v3)
+    ffmpeg-path: ffmpeg                       # Path to FFmpeg binary
+    video-dir: ./videos                       # Directory containing sample video files
+    health-check-interval: 10                 # Seconds between stream health checks
+    latency-threshold-ms: 2000                # Latency threshold (ms) for HIGH_LATENCY warning
+    frame-timeout: 15                         # Seconds without frames before marking 'err'
+  metrics:
+    push-interval: 4                          # Seconds between metrics push via WebSocket
+  reconnect:
+    offline-interval: 60000                   # ms — tần suất quét camera OFF (default 1 phút cho dev)
+    offline-initial-delay: 30000              # ms — delay trước lần chạy đầu tiên
+    offline-max-attempts: 10                  # Max retries trước khi dừng thử
+    offline-backoff-multiplier: 2             # Exponential backoff: đợi 2^attempts phút
+    warning-threshold: 2                      # Ngưỡng sinh cảnh báo reconnect
+  outbox:
+    poll-interval-ms: 5000                    # Kafka outbox polling interval
+    batch-size: 100                           # Max events per poll
+    max-retries: 3                            # Retry count before marking FAILED
+  sfu:
+    nodes:                                    # Danh sách SFU node cho WebRTC playback
+      - "http://192.168.89.130:8889"

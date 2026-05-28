@@ -1,0 +1,72 @@
+spring:
+  datasource:
+    # Override via SPRING_DATASOURCE_URL env var (docker-compose sets: jdbc:mariadb://db:3306/...)
+    url: ${SPRING_DATASOURCE_URL:jdbc:mariadb://localhost:3306/vms_pro?useUnicode=true&characterEncoding=utf8mb4}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:123456}
+    driver-class-name: org.mariadb.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MariaDBDialect
+        format_sql: true
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=60s
+    cache-names:
+      - cameras
+      - camera-detail
+      - warnings
+      - warning-detail
+
+  kafka:
+    # Override via SPRING_KAFKA_BOOTSTRAP_SERVERS env var
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: vms-backend
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.orbro.vms.dto
+
+vms:
+  stream:
+    # Override via VMS_STREAM_GATEWAY_URL and VMS_STREAM_GATEWAY_API env vars
+    gateway-url: ${VMS_STREAM_GATEWAY_URL:rtsp://localhost:8554}
+    gateway-api: ${VMS_STREAM_GATEWAY_API:http://localhost:9997}
+    ffmpeg-path: ffmpeg
+    video-dir: ./videos
+    health-check-interval: ${VMS_STREAM_HEALTH_CHECK_INTERVAL:10}
+    latency-threshold-ms: ${VMS_STREAM_LATENCY_THRESHOLD_MS:2000}
+    frame-timeout: ${VMS_STREAM_FRAME_TIMEOUT:15}
+  metrics:
+    push-interval: ${VMS_METRICS_PUSH_INTERVAL:4}
+  reconnect:
+    offline-interval: ${VMS_RECONNECT_OFFLINE_INTERVAL:300000}
+    offline-initial-delay: ${VMS_RECONNECT_OFFLINE_INITIAL_DELAY:60000}
+    offline-max-attempts: ${VMS_RECONNECT_OFFLINE_MAX_ATTEMPTS:10}
+    offline-backoff-multiplier: ${VMS_RECONNECT_OFFLINE_BACKOFF_MULTIPLIER:2}
+    warning-threshold: ${VMS_RECONNECT_WARNING_THRESHOLD:7}
+  outbox:
+    poll-interval-ms: ${VMS_OUTBOX_POLL_INTERVAL_MS:5000}
+    batch-size: ${VMS_OUTBOX_BATCH_SIZE:200}
+    max-retries: ${VMS_OUTBOX_MAX_RETRIES:5}
+  sfu:
+    # Override via VMS_SFU_NODES_0 env var
+    nodes:
+      - ${VMS_SFU_NODES_0:http://localhost:8889}
